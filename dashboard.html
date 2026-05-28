@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Dashboard Cuisine — Dreams Pizza</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--black:#080808;--orange:#FF6B00;--g1:#111;--g2:#181818;--green:#25D366;--yellow:#f59e0b;--red:#ef4444}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--black);color:#fff;min-height:100vh}
+
+/* LOGIN */
+#login-screen{position:fixed;inset:0;z-index:9999;background:var(--black);display:flex;align-items:center;justify-content:center;padding:2rem}
+.login-box{background:#111;border:1px solid rgba(255,107,0,.2);border-radius:14px;padding:2.5rem;max-width:380px;width:100%;text-align:center}
+.login-logo{font-family:'Segoe UI',sans-serif;font-size:2rem;font-weight:900;color:var(--orange);margin-bottom:.3rem;letter-spacing:-1px}
+.login-sub{font-size:.8rem;color:rgba(255,255,255,.35);margin-bottom:2rem;font-weight:300}
+.login-label{font-size:.7rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,255,255,.38);margin-bottom:.35rem;display:block;text-align:left}
+.login-input{width:100%;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.12);color:#fff;font-size:1rem;padding:.7rem 1rem;border-radius:8px;outline:none;transition:border-color .2s;margin-bottom:.9rem}
+.login-input:focus{border-color:var(--orange)}
+.login-btn{width:100%;padding:.8rem;background:var(--orange);border:none;color:#fff;font-size:.95rem;font-weight:700;letter-spacing:.5px;border-radius:8px;cursor:pointer;transition:all .2s}
+.login-btn:hover{background:#e05500}
+.login-err{color:var(--red);font-size:.78rem;margin-top:.5rem;display:none}
+
+/* DASHBOARD */
+#dashboard{display:none}
+.dash-header{background:rgba(255,107,0,.1);border-bottom:1px solid rgba(255,107,0,.2);padding:.75rem 1.5rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;position:sticky;top:0;z-index:100;backdrop-filter:blur(12px)}
+.dash-logo{font-size:1.1rem;font-weight:900;color:var(--orange);letter-spacing:-0.5px}
+.dash-resto{font-size:.75rem;color:rgba(255,255,255,.5);font-weight:300}
+.dash-status{display:flex;align-items:center;gap:.5rem;font-size:.75rem}
+.status-dot{width:8px;height:8px;border-radius:50%;background:#666;flex-shrink:0;transition:background .3s}
+.status-dot.connected{background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.dash-controls{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.filter-btn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.5);font-size:.7rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:.3rem .75rem;border-radius:4px;cursor:pointer;transition:all .2s}
+.filter-btn.on,.filter-btn:hover{background:var(--orange);border-color:var(--orange);color:#fff}
+.logout-btn{background:none;border:1px solid rgba(255,255,255,.12);color:rgba(255,255,255,.38);font-size:.68rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:.28rem .65rem;border-radius:4px;cursor:pointer;transition:all .2s}
+.logout-btn:hover{border-color:var(--red);color:var(--red)}
+
+/* STATS BAR */
+.stats-bar{display:flex;gap:.5rem;padding:.75rem 1.5rem;border-bottom:1px solid rgba(255,255,255,.05);flex-wrap:wrap}
+.stat-chip{background:var(--g1);border:1px solid rgba(255,255,255,.07);border-radius:6px;padding:.45rem .9rem;font-size:.8rem}
+.stat-chip strong{color:var(--orange);font-size:1.1rem;margin-right:.3rem;font-weight:900}
+
+/* ORDERS */
+.orders-container{padding:1.2rem 1.5rem;max-width:1200px;margin:0 auto}
+.orders-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:1rem}
+.empty-state{text-align:center;padding:5rem 2rem;color:rgba(255,255,255,.2)}
+.empty-icon{font-size:3rem;margin-bottom:1rem}
+.empty-txt{font-size:1.1rem;font-weight:300}
+
+/* ORDER CARD */
+.order-card{background:var(--g1);border:1.5px solid rgba(255,255,255,.08);border-radius:10px;overflow:hidden;transition:border-color .25s;animation:slideIn .3s ease}
+@keyframes slideIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.order-card.nouvelle{border-color:rgba(255,107,0,.4);box-shadow:0 0 20px rgba(255,107,0,.1)}
+.order-card.en_cours{border-color:rgba(245,158,11,.35)}
+.order-card.prete{border-color:rgba(37,211,102,.25);opacity:.7}
+.order-card-header{padding:.85rem 1rem;display:flex;align-items:center;justify-content:space-between;gap:.6rem;border-bottom:1px solid rgba(255,255,255,.06)}
+.order-num{font-size:.7rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:rgba(255,255,255,.35)}
+.order-time{font-size:.7rem;color:rgba(255,255,255,.3)}
+.order-badge{font-size:.62rem;font-weight:700;letter-spacing:.5px;text-transform:uppercase;padding:.22rem .55rem;border-radius:3px}
+.order-badge.nouvelle{background:rgba(255,107,0,.2);color:var(--orange)}
+.order-badge.en_cours{background:rgba(245,158,11,.2);color:var(--yellow)}
+.order-badge.prete{background:rgba(37,211,102,.2);color:var(--green)}
+.order-card-body{padding:.9rem 1rem}
+.order-client{display:flex;align-items:center;gap:.5rem;margin-bottom:.7rem}
+.order-client-name{font-size:1rem;font-weight:700;color:#fff}
+.order-client-tel{font-size:.78rem;color:rgba(255,255,255,.4)}
+.order-type-tag{font-size:.65rem;font-weight:700;letter-spacing:.5px;text-transform:uppercase;padding:.18rem .5rem;border-radius:3px;background:rgba(255,255,255,.07);color:rgba(255,255,255,.5);margin-left:auto;flex-shrink:0}
+.order-addr{font-size:.75rem;color:rgba(255,107,0,.7);margin-bottom:.7rem;display:flex;align-items:center;gap:.3rem}
+.order-items{margin-bottom:.8rem}
+.order-item{display:flex;justify-content:space-between;align-items:center;padding:.28rem 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.order-item:last-child{border:none}
+.order-item-name{font-size:.82rem;color:rgba(255,255,255,.75)}
+.order-item-size{font-size:.68rem;color:rgba(255,255,255,.35);margin-left:.3rem}
+.order-item-total{font-size:.82rem;font-weight:700;color:var(--orange)}
+.order-total-row{display:flex;justify-content:space-between;align-items:center;padding-top:.5rem;border-top:1px solid rgba(255,255,255,.08)}
+.order-total-label{font-size:.72rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:rgba(255,255,255,.35)}
+.order-total-val{font-size:1.15rem;font-weight:900;color:var(--orange)}
+.order-actions{padding:.7rem 1rem;display:flex;gap:.5rem;background:rgba(255,255,255,.02);border-top:1px solid rgba(255,255,255,.06)}
+.action-btn{flex:1;padding:.55rem;font-size:.72rem;font-weight:700;letter-spacing:.5px;text-transform:uppercase;border:none;border-radius:6px;cursor:pointer;transition:all .2s}
+.action-btn.start{background:rgba(245,158,11,.15);color:var(--yellow);border:1px solid rgba(245,158,11,.3)}
+.action-btn.start:hover{background:var(--yellow);color:#000}
+.action-btn.done{background:rgba(37,211,102,.15);color:var(--green);border:1px solid rgba(37,211,102,.3)}
+.action-btn.done:hover{background:var(--green);color:#fff}
+.action-btn.cancel{background:rgba(239,68,68,.1);color:var(--red);border:1px solid rgba(239,68,68,.2)}
+.action-btn.cancel:hover{background:var(--red);color:#fff}
+.action-btn:disabled{opacity:.35;pointer-events:none}
+.order-elapsed{font-size:.65rem;color:rgba(255,255,255,.25);text-align:center;padding:.3rem 0}
+
+/* ALERT BANNER */
+#new-order-alert{position:fixed;top:1rem;left:50%;transform:translateX(-50%) translateY(-80px);background:var(--orange);color:#fff;font-weight:700;font-size:.9rem;padding:.65rem 1.4rem;border-radius:8px;z-index:9998;transition:transform .4s cubic-bezier(.16,1,.3,1);white-space:nowrap;box-shadow:0 8px 28px rgba(255,107,0,.5)}
+#new-order-alert.show{transform:translateX(-50%) translateY(0)}
+
+/* SOUND TOGGLE */
+.sound-btn{background:none;border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.4);font-size:.7rem;font-weight:700;letter-spacing:.5px;padding:.28rem .65rem;border-radius:4px;cursor:pointer;transition:all .2s}
+.sound-btn.on{border-color:var(--green);color:var(--green)}
+
+/* RESPONSIVE */
+@media(max-width:600px){
+  .dash-header{padding:.65rem 1rem;flex-wrap:wrap}
+  .stats-bar{padding:.65rem 1rem}
+  .orders-container{padding:.9rem 1rem}
+  .orders-grid{grid-template-columns:1fr}
+  .dash-controls{gap:.45rem}
+}
+</style>
+</head>
+<body>
+
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">🍕 Dreams Pizza</div>
+    <div class="login-sub">Dashboard Cuisine &mdash; Accès sécurisé</div>
+    <label class="login-label">Pizzeria</label>
+    <select class="login-input" id="login-resto">
+      <option value="">Toutes les pizzerias</option>
+      <option value="fontenay">Fontenay-Trésigny</option>
+      <option value="joigny">Joigny</option>
+      <option value="gretz">Gretz-Armainvilliers</option>
+      <option value="guignes">Guignes</option>
+      <option value="saint_pierre">Saint-Pierre-du-Perray</option>
+    </select>
+    <label class="login-label">Mot de passe</label>
+    <input class="login-input" id="login-pwd" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="login-btn" onclick="doLogin()">Accéder au dashboard</button>
+    <div class="login-err" id="login-err">Mot de passe incorrect</div>
+  </div>
+</div>
+
+<div id="new-order-alert">🔔 Nouvelle commande reçue !</div>
+
+<div id="dashboard">
+  <div class="dash-header">
+    <div>
+      <div class="dash-logo">🍕 Dreams Pizza</div>
+      <div class="dash-resto" id="dash-resto-name">Dashboard Cuisine</div>
+    </div>
+    <div class="dash-controls">
+      <div class="dash-status"><div class="status-dot" id="status-dot"></div><span id="status-txt">Connexion...</span></div>
+      <button class="filter-btn on" onclick="setFilter('all',this)">Toutes</button>
+      <button class="filter-btn" onclick="setFilter('nouvelle',this)">Nouvelles</button>
+      <button class="filter-btn" onclick="setFilter('en_cours',this)">En cours</button>
+      <button class="filter-btn" onclick="setFilter('prete',this)">Prêtes</button>
+      <button class="sound-btn on" id="sound-btn" onclick="toggleSound()">🔔 Son ON</button>
+      <button class="logout-btn" onclick="doLogout()">Déconnexion</button>
+    </div>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat-chip"><strong id="stat-new">0</strong> Nouvelles</div>
+    <div class="stat-chip"><strong id="stat-progress">0</strong> En cours</div>
+    <div class="stat-chip"><strong id="stat-done">0</strong> Prêtes</div>
+    <div class="stat-chip"><strong id="stat-total">0,00€</strong> CA du jour</div>
+  </div>
+
+  <div class="orders-container">
+    <div id="orders-grid" class="orders-grid">
+      <div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-txt">En attente de commandes...</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== FIREBASE CONFIG =====
+// Remplis ici avec tes credentials Firebase
+const firebaseConfig = {
+  apiKey: "AIzaSyBZRRT0MIsbflZJUlE3HlvncZXEQZ-RyXo",
+  authDomain: "dream-s-pizza-87025.firebaseapp.com",
+  databaseURL: "https://dream-s-pizza-87025-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "dream-s-pizza-87025",
+  storageBucket: "dream-s-pizza-87025.firebasestorage.app",
+  messagingSenderId: "813303531016",
+  appId: "1:813303531016:web:e9bc861bbc346115fc33bd"
+};
+
+// ===== PARAMS =====
+const DASHBOARD_PASSWORD = 'dreams2024'; // Change ce mot de passe !
+var db = null;
+var currentRestoKey = '';
+var currentFilter = 'all';
+var soundEnabled = true;
+var orders = {};
+var listeners = [];
+var alertTimeout = null;
+var elapsedInterval = null;
+
+// ===== LOGIN =====
+function doLogin() {
+  var pwd = document.getElementById('login-pwd').value;
+  var resto = document.getElementById('login-resto').value;
+  if (pwd !== DASHBOARD_PASSWORD) {
+    var err = document.getElementById('login-err');
+    err.style.display = 'block';
+    err.textContent = 'Mot de passe incorrect';
+    return;
+  }
+  currentRestoKey = resto;
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  var restoName = resto || 'Toutes les pizzerias';
+  document.getElementById('dash-resto-name').textContent = restoName;
+  initFirebase();
+}
+
+function doLogout() {
+  if (!confirm('Se déconnecter ?')) return;
+  location.reload();
+}
+
+// ===== FIREBASE =====
+function initFirebase() {
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    db = firebase.database();
+    setStatus(true);
+    startListening();
+  } catch(e) {
+    console.error('Firebase error:', e);
+    setStatus(false);
+    document.getElementById('status-txt').textContent = 'Erreur Firebase — vérifiez la config';
+  }
+}
+
+function setStatus(ok) {
+  document.getElementById('status-dot').className = 'status-dot' + (ok ? ' connected' : '');
+  document.getElementById('status-txt').textContent = ok ? 'Connecté' : 'Déconnecté';
+}
+
+function startListening() {
+  if (!db) return;
+  var restos = currentRestoKey
+    ? [currentRestoKey]
+    : ['fontenay','joigny','gretz','guignes','saint_pierre'];
+
+  var isFirst = true;
+  restos.forEach(function(restoKey) {
+    var ref = db.ref('orders/' + restoKey);
+    ref.on('value', function(snap) {
+      if (isFirst) { isFirst = false; }
+      var data = snap.val() || {};
+      // Remove old orders for this resto
+      Object.keys(orders).forEach(function(k) {
+        if (orders[k].pizzeriaKey === restoKey) delete orders[k];
+      });
+      Object.keys(data).forEach(function(k) {
+        data[k]._key = k;
+        data[k].pizzeriaKey = restoKey;
+        orders[k] = data[k];
+      });
+      renderOrders();
+      updateStats();
+    });
+
+    // Listen for new orders (not on initial load)
+    var firstLoad = true;
+    ref.orderByChild('timestamp').limitToLast(1).on('child_added', function(snap) {
+      if (firstLoad) { firstLoad = false; return; }
+      triggerNewOrderAlert();
+    });
+  });
+}
+
+// ===== SOUND =====
+function playBeep() {
+  if (!soundEnabled) return;
+  try {
+    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = 'sine'; osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.4, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+    osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.5);
+    setTimeout(function(){
+      var osc2 = ctx.createOscillator();
+      osc2.connect(gain); osc2.type = 'sine'; osc2.frequency.value = 1100;
+      gain.gain.setValueAtTime(0.4, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+      osc2.start(ctx.currentTime); osc2.stop(ctx.currentTime + 0.4);
+    }, 200);
+  } catch(e) {}
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  var btn = document.getElementById('sound-btn');
+  btn.textContent = soundEnabled ? '🔔 Son ON' : '🔕 Son OFF';
+  btn.className = 'sound-btn' + (soundEnabled ? ' on' : '');
+}
+
+function triggerNewOrderAlert() {
+  playBeep();
+  var alert = document.getElementById('new-order-alert');
+  alert.classList.add('show');
+  if (alertTimeout) clearTimeout(alertTimeout);
+  alertTimeout = setTimeout(function(){ alert.classList.remove('show'); }, 4000);
+}
+
+// ===== FILTER =====
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(function(b){b.classList.remove('on');});
+  btn.classList.add('on');
+  renderOrders();
+}
+
+// ===== RENDER =====
+function renderOrders() {
+  var grid = document.getElementById('orders-grid');
+  var filtered = Object.values(orders).filter(function(o) {
+    return currentFilter === 'all' || o.status === currentFilter;
+  }).sort(function(a,b){ return b.timestamp - a.timestamp; });
+
+  if (filtered.length === 0) {
+    var msg = currentFilter === 'all' ? 'Aucune commande pour le moment' : 'Aucune commande "'+currentFilter+'"';
+    grid.innerHTML = '<div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-txt">'+msg+'</div></div>';
+    return;
+  }
+
+  grid.innerHTML = filtered.map(function(o) { return renderCard(o); }).join('');
+}
+
+function elapsed(ts) {
+  var diff = Math.floor((Date.now() - ts) / 1000);
+  if (diff < 60) return diff + 's';
+  if (diff < 3600) return Math.floor(diff/60) + 'min';
+  return Math.floor(diff/3600) + 'h' + Math.floor((diff%3600)/60) + 'min';
+}
+
+function fmtTime(iso) {
+  if (!iso) return '';
+  try {
+    var d = new Date(iso);
+    return d.toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'});
+  } catch(e) { return ''; }
+}
+
+function renderCard(o) {
+  var key = o._key, rk = o.pizzeriaKey;
+  var statusLabel = {nouvelle:'🔴 Nouvelle',en_cours:'🟡 En cours',prete:'🟢 Prête'}[o.status] || o.status;
+  var items = (o.items || []).map(function(i) {
+    return '<div class="order-item">'
+      +'<span class="order-item-name">'+i.qty+'x '+i.name+(i.size?'<span class="order-item-size">('+i.size+')</span>':'')+'</span>'
+      +'<span class="order-item-total">'+(i.total||0).toFixed(2).replace('.',',')+'€</span>'
+      +'</div>';
+  }).join('');
+
+  var addrHtml = o.address ? '<div class="order-addr">📍 '+o.address+'</div>' : '';
+  var typeTag = o.type === 'livraison' ? '🚗 Livraison' : '🏪 Emporter';
+
+  var actions = '';
+  if (o.status === 'nouvelle') {
+    actions = '<button class="action-btn start" onclick="updateStatus(\''+rk+'\',\''+key+'\',\'en_cours\')">▶ Prendre en charge</button>'
+            + '<button class="action-btn cancel" onclick="updateStatus(\''+rk+'\',\''+key+'\',\'annulee\')">✕ Annuler</button>';
+  } else if (o.status === 'en_cours') {
+    actions = '<button class="action-btn done" onclick="updateStatus(\''+rk+'\',\''+key+'\',\'prete\')">✓ Marquer Prête</button>'
+            + '<button class="action-btn cancel" onclick="updateStatus(\''+rk+'\',\''+key+'\',\'annulee\')">✕ Annuler</button>';
+  } else if (o.status === 'prete') {
+    actions = '<button class="action-btn cancel" onclick="deleteOrder(\''+rk+'\',\''+key+'\')">🗑 Archiver</button>';
+  }
+
+  return '<div class="order-card '+o.status+'" id="card-'+key+'">'
+    +'<div class="order-card-header">'
+    +'<div><div class="order-num">'+o.pizzeria+'</div><div class="order-time">'+fmtTime(o.createdAt)+'</div></div>'
+    +'<span class="order-badge '+o.status+'">'+statusLabel+'</span>'
+    +'</div>'
+    +'<div class="order-card-body">'
+    +'<div class="order-client">'
+    +'<div><div class="order-client-name">'+o.clientName+'</div><div class="order-client-tel">📞 '+o.clientTel+'</div></div>'
+    +'<span class="order-type-tag">'+typeTag+'</span>'
+    +'</div>'
+    +addrHtml
+    +'<div class="order-items">'+items+'</div>'
+    +'<div class="order-total-row"><span class="order-total-label">Total</span><span class="order-total-val">'+o.total.toFixed(2).replace('.',',')+'€</span></div>'
+    +'</div>'
+    +'<div class="order-elapsed">Il y a '+elapsed(o.timestamp)+'</div>'
+    +'<div class="order-actions">'+actions+'</div>'
+    +'</div>';
+}
+
+// ===== ACTIONS =====
+function updateStatus(restoKey, orderKey, status) {
+  if (!db) return;
+  db.ref('orders/'+restoKey+'/'+orderKey+'/status').set(status);
+}
+
+function deleteOrder(restoKey, orderKey) {
+  if (!confirm('Archiver cette commande ?')) return;
+  if (!db) return;
+  db.ref('orders/'+restoKey+'/'+orderKey).remove();
+}
+
+// ===== STATS =====
+function updateStats() {
+  var all = Object.values(orders);
+  document.getElementById('stat-new').textContent = all.filter(function(o){return o.status==='nouvelle';}).length;
+  document.getElementById('stat-progress').textContent = all.filter(function(o){return o.status==='en_cours';}).length;
+  document.getElementById('stat-done').textContent = all.filter(function(o){return o.status==='prete';}).length;
+  var ca = all.reduce(function(s,o){return s+(o.total||0);},0);
+  document.getElementById('stat-total').textContent = ca.toFixed(2).replace('.',',')+'€';
+}
+
+// Refresh elapsed times every 30s
+setInterval(function(){ if(Object.keys(orders).length>0) renderOrders(); }, 30000);
+
+// Click on new-order-alert to dismiss
+document.getElementById('new-order-alert').addEventListener('click',function(){
+  this.classList.remove('show');
+});
+</script>
+</body>
+</html>
